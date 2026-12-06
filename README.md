@@ -43,23 +43,24 @@ Kali brute-forces and sprays RDP on a Windows 11 target in an isolated Hyper-V l
 - **Default Windows audit policy hid half the evidence.** Out of the box, neither the DC nor the target logged failed NTLM or Kerberos checks. I turned failure auditing on, on both.
 - **The first failed logon from Kali** confirmed my first two predictions: logon type 3 (not 10), and the source IP and workstation name present on the event.
 
-[PHOTO 24 — Turning on failed logins audits on dc and did the same with win target]
+<img width="1377" height="873" alt="24 Turning on failed logins audits on dc and did the same with win target" src="https://github.com/user-attachments/assets/da9d7960-b6b4-4faa-ae82-f71d62856147" />
 
-[PHOTO 25 — used xfreerdp3 to send a failed signin attempt to windows target]
+<img width="2527" height="1181" alt="25 used xfreerdp3 to send a failed signin attempt to windows target" src="https://github.com/user-attachments/assets/a0a4a76e-f64c-4356-b6d4-3d7f0f165546" />
 
 ### Building the detection
 
 Each detection is a scheduled Graylog event definition, grouped by attacker IP, account and target host, so the alert says who, against whom, and where.
 
-[PHOTO 26 — Event definition summery]
+<img width="1898" height="903" alt="26 Event definition summery" src="https://github.com/user-attachments/assets/78e35989-e520-4f00-9636-f047b1190a45" />
+
 
 ### Running the attacks
 
 Hydra against a local account, nxc against a domain account, and an nxc spray across seven names. The real password was the last entry on each list, so detection C gets a success to catch. (Passwords are blacked out; both accounts were rotated after the runs.)
 
-[PHOTO 27 — ran a lil brute force test to see the logs in graylog]
+<img width="1492" height="598" alt="27 ran a lil brute force test to see the logs in graylog" src="https://github.com/user-attachments/assets/aa6cb75d-d814-4185-b871-5c6f747d2537" />
 
-[PHOTO 28 — Sent a brute force attack in call to my target pc using nxc]
+<img width="1351" height="502" alt="28 Sent a brute force attack in call to my target pc using nxc" src="https://github.com/user-attachments/assets/e0f209d2-207e-4a38-9e0c-315e54a81795" />
 
 ### Results
 
@@ -79,11 +80,11 @@ Every test ran on two separate days (two passes).
 - **88% "wrong password", 12% "no such user"**, which is what you'd expect from a focused attack plus a spray of made-up names.
 - **Threshold edges** (9 failures stays silent, 10 fires) are confirmed from the alert configuration. My test runs for those overlapped, so I don't count them as tested.
 
-[PHOTO 29 — Brute force detected]
+<img width="2545" height="1136" alt="29 Brute force detected" src="https://github.com/user-attachments/assets/2e7808fc-0381-4051-a96f-c538000f10a2" />
 
-[PHOTO 30 — Brute force alerts in graylog]
+<img width="2531" height="1018" alt="30 Brute force alerts in graylog" src="https://github.com/user-attachments/assets/e72d83fb-276a-471b-968a-92b637c42700" />
 
-[PHOTO 31 — Created a mini widget dashboard page]
+<img width="2550" height="1243" alt="31 Created a mini widget dashboard page" src="https://github.com/user-attachments/assets/5ae72cc8-85cc-4a96-9925-f0e243b41fa9" />
 
 ### What I found along the way
 
