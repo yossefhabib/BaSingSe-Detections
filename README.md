@@ -15,7 +15,7 @@ The lab itself (firewall, Graylog SIEM, Checkmk monitoring, a local AI assistant
 | **A** | Brute force: repeated failed logons for one account | T1110.001 | Windows Security log | ✅ Tested 2 of 2 |
 | **B** | Password spray: one source failing against many accounts | T1110.003 | Windows Security log | ✅ Tested 2 of 2 |
 | **C** | Follow-up: network or RDP logon to the target from a source not on the allowlist | T1110 | Windows Security log | ✅ Tested |
-| **D** | Monitoring agent stopped while its host still answers | T1562.001 | Checkmk history log | 🟡 Designed and backtested; live test next |
+| **D** | Monitoring agent stopped while its host still answers | T1562.001 | Checkmk history log | ✅ Tested 1 of 1 (second pass next) |
 
 All detections are scheduled **Graylog Open 7.2** event definitions (Filter & Aggregation). No paid features.
 
@@ -103,21 +103,69 @@ Every test ran on two separate days (two passes).
 
 ---
 
-## Next: D, monitoring agent stopped while its host still answers (T1562.001)
+## D: monitoring agent stopped while its host still answers (T1562.001)
 
-An attacker who turns off the monitoring agent blinds the defenders without taking the machine down. Checkmk's history log already goes into Graylog, so the question was how to tell "agent stopped" apart from "machine switched off" (my desktop is off every night).
+An attacker who turns off the monitoring agent blinds the defenders without taking the machine down. Checkmk's history log already goes into Graylog, so the question was how to tell "agent stopped" apart from "machine switched off" (my desktop is off almost every night).
 
-- **The answer is in a single log line.** When the agent is stopped but the machine is up, Checkmk's connection gets **refused**: the host's network stack answered. When the machine is off, the connection **times out**. So the proof that the host is up sits on the same line, and no event correlation is needed (Graylog's correlation engine is a paid feature).
-- **Backtested on three weeks of history before building anything.** Every "refused" match was a real agent-down moment (hosts added before their agent was installed, agent restarts during updates). None of the ~18 nightly power-offs matched.
-- **Already known blind spots:** a firewall dropping the agent port instead of stopping the agent looks like a power-off; an agent that's tampered with but still answering looks healthy.
+### The signal
 
-Live test (stopping an agent on a lab VM) is next.
+- **The answer is in a single log line.** When the agent is stopped but the machine is up, Checkmk's connection gets **refused**: the host's network stack answered. When the machine is off, the connection **times out**. The proof that the host is up sits on the same line, so no event correlation is needed (Graylog's correlation engine is a paid feature).
+- **One query covers both kinds of host.** The house machines are host-checked on the agent port, so a stopped agent turns the *host* DOWN. The lab VMs are pinged, so a stopped agent turns the `Check_MK` *service* CRITICAL.
+
+    _exists_:cmk_log AND cmk_state_type:"HARD" AND message:"Connection refused"
+    AND ((cmk_type:"HOST ALERT" AND cmk_state:"DOWN")
+      OR (cmk_type:"SERVICE ALERT" AND cmk_service:"Check_MK" AND cmk_state:"CRITICAL"))
+    AND NOT cmk_host:"juicebox"
+
+- Runs every 5 minutes over a 10-minute window, grouped by host, and fires on a single match. Priority High.
+
+<img width="2541" height="1062" alt="34 created the T1562 001 Checkmk agent stopped  definition" src="https://github.com/user-attachments/assets/6176b1b0-77b5-4592-a14f-f95cfa989a23" />
+
+### Backtest: the history changed under me
+
+- **First backtest (three weeks, before building):** every "refused" line was a real agent-down moment (hosts added before their agent was installed, restarts during updates). None of ~18 nightly power-offs matched.
+- **Second backtest, a week later, right before building:** two new matches, both my Windows desktop shutting down for the night. Since early December, Windows sometimes stops the agent service *before* the network goes down, so for a few seconds the port is refused instead of timing out. 2 of the last 5 shutdowns did this. "Refused means the machine is up" holds for my Linux hosts, not for a Windows host in the middle of shutting down.
+- **Decision:** keep the desktop's logs and monitoring, but exclude it from D. Trade-off accepted: a real agent stop on the desktop isn't alerted (it still shows in the logs).
+- **Final backtest (Nov 11 – Dec 20):** 8 lines, all explained: 4 from host onboarding and restarts, 4 from two planned reboots of the house server. Zero from the desktop.
+
+<img width="2547" height="1002" alt="32 Making sure my exclusion for juicebox shutdowns don&#39;t create noise" src="https://github.com/user-attachments/assets/2c5afa72-66fd-4544-8616-303615ff1695" />
+
+### Live tests
+
+| Test | Expected | Result |
+|-|-|-|
+| Stop the agent on a lab VM (`iroh`) | `Check_MK` CRITICAL "Connection refused", then a D event | **D fired 5 min 22 s after the stop**, plus a second event 5 min later (overlapping windows, same as A/B/C). Agent restarted, back to OK |
+| Restart the excluded desktop | host DOWN, no D event | Host went hard DOWN and back UP within a minute; **no D event** |
+
+- The alert also showed up in my lab's live map within about a minute.
+- **An honest note on the negative test:** this restart produced a *timeout*, not a refusal, so D wouldn't have matched even without the exclusion. The exclusion itself is proven by the backtest: with it, 0 desktop lines; without it, the two refused shutdowns.
+
+<img width="621" height="207" alt="33 Shutting off the checkmk agent " src="https://github.com/user-attachments/assets/d04a0afc-2773-476f-bf5b-c2c8e8ed6054" />
+
+<img width="2147" height="887" alt="35 Stopped the checkmk agent on iroh and checkmk caught it" src="https://github.com/user-attachments/assets/8cfb9b7a-963e-4371-874a-b861ae17973d" />
+
+<img width="2541" height="637" alt="36 Agent down detection fired in graylog" src="https://github.com/user-attachments/assets/c72f30f7-776e-450f-9f76-fdd68d2233a2" />
+
+<img width="1553" height="907" alt="37 alert shows up in Irohs Map " src="https://github.com/user-attachments/assets/ac33b1b0-d204-448e-8c38-68524cdab48d" />
+
+<img width="2532" height="862" alt="38 Juicebox checkmk logs after restarting  " src="https://github.com/user-attachments/assets/89c836fb-9ae1-40df-9a93-00c0f2cdf1a2" />
+
+<img width="2542" height="757" alt="39 exclusion works no alert " src="https://github.com/user-attachments/assets/39ab95d0-3778-484a-95d5-e002a7a13ee9" />
+
+### What D doesn't cover
+
+- A firewall dropping the agent port instead of stopping the agent looks like a power-off (timeout).
+- An agent that's tampered with but still answering looks healthy.
+- My Windows desktop (excluded, see above).
+- Planned reboots of the house server fire D. That's expected on update days; there's no maintenance-window suppression.
+- A host added to Checkmk before its agent is installed fires D.
+- Time to alert can be up to ~10 minutes, set by the schedule.
 
 ---
 
 ## Roadmap
 
-1. D: live test, then results here.
+1. D: second live pass on a separate day.
 2. Kerberos password guessing on the domain controller (the biggest T1110 gap).
 3. Alert when a log source stops sending.
 4. Publish the detections as Sigma rules (after real rule IDs and `sigma check`).
@@ -130,6 +178,7 @@ Live test (stopping an agent on a lab VM) is next.
 - **Read the config back before saving it.** Two look-alike field names would have made an alert that never fires.
 - **Silence only counts after the alert has run over the attack.** An empty alerts page five seconds after an attack proves nothing.
 - **Test every query against real data, not only a mock.** Graylog matches keyword fields on the whole value: `ALERT` finds nothing where the field says `SERVICE ALERT`. A query that passed my fake data returned nothing in production.
+- **Backtest again right before building.** D's first backtest was clean; a week later the same query matched two normal desktop shutdowns because Windows had changed its shutdown order.
 
 ## Stack
 
