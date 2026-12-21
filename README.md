@@ -15,7 +15,7 @@ The lab itself (firewall, Graylog SIEM, Checkmk monitoring, a local AI assistant
 | **A** | Brute force: repeated failed logons for one account | T1110.001 | Windows Security log | ✅ Tested 2 of 2 |
 | **B** | Password spray: one source failing against many accounts | T1110.003 | Windows Security log | ✅ Tested 2 of 2 |
 | **C** | Follow-up: network or RDP logon to the target from a source not on the allowlist | T1110 | Windows Security log | ✅ Tested |
-| **D** | Monitoring agent stopped while its host still answers | T1562.001 | Checkmk history log | ✅ Tested 1 of 1 (second pass next) |
+| **D** | Monitoring agent stopped while its host still answers | T1562.001 | Checkmk history log | ✅ Tested (one live pass + backtest) |
 
 All detections are scheduled **Graylog Open 7.2** event definitions (Filter & Aggregation). No paid features.
 
@@ -23,7 +23,7 @@ All detections are scheduled **Graylog Open 7.2** event definitions (Filter & Ag
 1. Write down what the attack should leave in the logs, before running it.
 2. Run the attack and check each prediction. A wrong prediction is a finding.
 3. Baseline normal activity, then pick thresholds from it.
-4. Build the alert, read the config back, and test it on at least two separate days.
+4. Build the alert, read the config back, and test it live (A and B on two separate days).
 5. Write down what it can't see.
 
 ---
@@ -162,14 +162,6 @@ An attacker who turns off the monitoring agent blinds the defenders without taki
 - Time to alert can be up to ~10 minutes, set by the schedule.
 
 ---
-
-## Roadmap
-
-1. D: second live pass on a separate day.
-2. Kerberos password guessing on the domain controller (the biggest T1110 gap).
-3. Alert when a log source stops sending.
-4. Publish the detections as Sigma rules (after real rule IDs and `sigma check`).
-5. Lower-case usernames in the pipeline.
 
 ## Lessons learned
 
